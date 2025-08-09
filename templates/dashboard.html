@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feedback Analysis Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-purple-100 to-indigo-200 p-6 text-gray-800">
+    {% if not analysis_results %}
+    <div class="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-purple-100 to-indigo-200 p-4 font-inter">
+        <div class="text-center text-gray-700 text-2xl font-semibold mb-6">No analysis results found. Please upload a CSV file to begin.</div>
+        <button onclick="window.location.href='/'" class="mt-6 px-6 py-3 bg-purple-600 text-white font-bold rounded-full shadow-lg hover:bg-purple-700 transition-all duration-300 transform hover:scale-105">
+            Go to Upload Page
+        </button>
+    </div>
+    {% else %}
+    <div class="max-w-6xl mx-auto">
+        <div class="flex justify-between items-center mb-8">
+            <h1 class="text-5xl font-extrabold text-purple-800 tracking-tight">
+                Feedback Dashboard
+            </h1>
+            <button onclick="window.location.href='/'" class="px-6 py-3 bg-purple-600 text-white font-bold rounded-full shadow-lg hover:bg-purple-700 transition-all duration-300 transform hover:scale-105">
+                Upload New Data
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-xl shadow-lg flex items-center justify-between">
+                <div>
+                    <p class="text-xl font-semibold text-gray-600">Overall Sentiment Score</p>
+                    <p class="text-4xl font-bold text-purple-700 mt-2">
+                        {{ analysis_results.averageSentimentScore | round(2) }}
+                    </p>
+                </div>
+                <svg class="w-16 h-16 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-lg flex items-center justify-between">
+                <div>
+                    <p class="text-xl font-semibold text-gray-600">Average Satisfaction</p>
+                    <p class="text-4xl font-bold text-purple-700 mt-2">
+                        {{ analysis_results.averageSatisfaction | round(1) }}
+                    </p>
+                </div>
+                <svg class="w-16 h-16 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-lg flex items-center justify-between">
+                <div>
+                    <p class="text-xl font-semibold text-gray-600">Total Comments Analyzed</p>
+                    <p class="text-4xl font-bold text-purple-700 mt-2">
+                        {{ analysis_results.totalComments }}
+                    </p>
+                </div>
+                <svg class="w-16 h-16 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h10M7 16h10M4 20h16a2 2 0 002-2V6a2 2 0 00-2-2H4a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                </svg>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-xl shadow-lg">
+                <h3 class="text-2xl font-bold text-gray-800 mb-4">Sentiment Distribution</h3>
+                <div class="h-80">
+                    <canvas id="sentimentChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-lg">
+                <h3 class="text-2xl font-bold text-gray-800 mb-4">Top Themes from Feedback</h3>
+                <ul class="list-disc list-inside space-y-2 text-lg text-gray-700">
+                    {% if analysis_results.topThemes %}
+                        {% for theme in analysis_results.topThemes %}
+                            <li class="flex items-center">
+                                <span class="font-semibold text-purple-600 mr-2">{{ theme.word }}:</span> {{ theme.count }} mentions
+                            </li>
+                        {% endfor %}
+                    {% else %}
+                        <li>No specific themes identified.</li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow-lg">
+            <h3 class="text-2xl font-bold text-gray-800 mb-4">Raw Feedback Snippets</h3>
+            <div class="max-h-60 overflow-y-auto border border-gray-200 rounded-lg p-4">
+                {% if analysis_results.feedbackSnippets %}
+                    {% for snippet in analysis_results.feedbackSnippets %}
+                        <p class="text-gray-700 mb-2 border-b border-gray-100 pb-2 last:border-b-0">
+                            <span class="font-semibold">Comment {{ loop.index }}:</span> {{ snippet['Feedback'] or snippet['Comments'] or 'N/A' }}
+                            <span class="ml-2 text-sm font-medium px-2 py-1 rounded-full
+                                {% if snippet.sentiment_label == 'positive' %}bg-green-100 text-green-800
+                                {% elif snippet.sentiment_label == 'negative' %}bg-red-100 text-red-800
+                                {% else %}bg-gray-100 text-gray-800{% endif %}">
+                                {{ snippet.sentiment_label }} ({{ snippet.sentiment_score | round(2) }})
+                            </span>
+                        </p>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-gray-500">No feedback snippets available.</p>
+                {% endif %}
+            </div>
+            {% if analysis_results.totalComments > 10 %}
+              <p class="text-sm text-gray-500 mt-2">Showing first 10 comments. Uploaded {{ analysis_results.totalComments }} comments in total.</p>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <script>
+        // Data passed from Flask
+        const sentimentCounts = {{ analysis_results.sentimentCounts | tojson }};
+
+        // Check if sentimentCounts is valid and has expected properties before initializing the chart
+        if (sentimentCounts && typeof sentimentCounts.positive === 'number' &&
+            typeof sentimentCounts.neutral === 'number' &&
+            typeof sentimentCounts.negative === 'number') {
+
+            const ctx = document.getElementById('sentimentChart').getContext('2d');
+            const sentimentChart = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: ['Positive', 'Neutral', 'Negative'],
+                    datasets: [{
+                        data: [sentimentCounts.positive, sentimentCounts.neutral, sentimentCounts.negative],
+                        backgroundColor: [
+                            '#82ca9d', // Greenish for Positive
+                            '#ffc658', // Yellowish for Neutral
+                            '#ff7300'  // Orangish for Negative
+                        ],
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: false,
+                            text: 'Sentiment Distribution'
+                        }
+                    }
+                }
+            });
+        } else {
+            // If sentiment data is not valid, display a message instead of the chart
+            const chartContainer = document.getElementById('sentimentChart');
+            if (chartContainer) { // Ensure the canvas element exists
+                const parentDiv = chartContainer.parentNode;
+                parentDiv.innerHTML = '<p class="text-center text-gray-500 mt-4">No sentiment data available for charting.</p>';
+            }
+        }
+    </script>
+</body>
+</html>
